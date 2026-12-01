@@ -46,7 +46,7 @@ jobs:
         run: |
           python3 - <<'PY'
           import concurrent.futures, json, os, pathlib, subprocess, urllib.request, urllib.parse
-          roots=('1','a','genshin','gg','ggg','mt','mtg','mtt','mttg','oc','rfy','rfya')
+          roots=('1','a','genshin','gg','ggg','mt','mtg','mtt','mttg','oc','rfy','rfya','dangan','starrail')
           names=subprocess.check_output(['git','ls-tree','-r','--name-only','-z','HEAD']).decode().split('\0')
           samples=[]
           for root in roots:

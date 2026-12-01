@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Transactional routing-only change. Never restart the game or touch its save/audio files.
 set -Eeuo pipefail
-CANDIDATE=${1:?usage: apply-production-caddy.sh CANDIDATE DOMAIN [REPO]}
+CANDIDATE=${1:?usage: apply-production-caddy.sh CANDIDATE DOMAIN [IMAGE_SOURCE]}
 DOMAIN=${2:?missing domain}
-REPO=${3:-/opt/genshin-crpg-fixed/repo}
+# The image routes proxy GitHub main, so the image list comes from main itself, not the server's game checkout.
+IMAGE_SOURCE=${3:-https://github.com/jungsan765-lang/clannad.git}
 CONFIG=/etc/caddy/Caddyfile
 TARGET=/etc/caddy/conf.d/production.caddy
 [[ $EUID -eq 0 ]] || { echo 'Run as root.' >&2; exit 1; }
@@ -31,10 +32,13 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 # Enumerate tracked image paths without checking out or downloading image blobs.
-python3 - "$REPO" "$CANDIDATE" "$WORK/samples" <<'PY'
+git init -q --bare "$WORK/images.git"
+git -C "$WORK/images.git" fetch -q --depth=1 --filter=blob:none "$IMAGE_SOURCE" main \
+  || { echo 'Could not read the image list from GitHub main.' >&2; exit 1; }
+python3 - "$WORK/images.git" "$CANDIDATE" "$WORK/samples" <<'PY'
 import pathlib, re, subprocess, sys, urllib.parse
-repo, candidate, output = sys.argv[1:]
-roots = ('1','a','genshin','gg','ggg','mt','mtg','mtt','mttg','oc','rfy','rfya')
+images, candidate, output = sys.argv[1:]
+roots = ('1','a','genshin','gg','ggg','mt','mtg','mtt','mttg','oc','rfy','rfya','dangan','starrail')
 exts = {'png','jpg','jpeg','webp','gif','avif','svg','ico','bmp','apng','tif','tiff','heic','heif','jxl'}
 text = pathlib.Path(candidate).read_text()
 for token in ('@clannadLegacyImages {', 'method GET HEAD', 'handle @clannadLegacyImages {',
@@ -45,8 +49,8 @@ for token in ('@clannadLegacyImages {', 'method GET HEAD', 'handle @clannadLegac
 match = re.search(r'@clannadLegacyImages\s*\{(.*?)\n\s*\}', text, re.S)
 paths = re.search(r'^\s*path\s+(.+)$', match[1], re.M) if match else None
 if not paths or set(paths[1].split()) != {'/'+r+'/*' for r in roots}:
-    raise SystemExit('Image route must cover exactly all 12 existing namespaces.')
-raw = subprocess.check_output(['git','-C',repo,'ls-tree','-r','-z','HEAD'])
+    raise SystemExit('Image route must cover exactly all '+str(len(roots))+' image namespaces.')
+raw = subprocess.check_output(['git','-C',images,'ls-tree','-r','-z','FETCH_HEAD'])
 inventory = {r: [] for r in roots}
 for entry in raw.split(b'\0'):
     if not entry: continue
@@ -56,7 +60,8 @@ for entry in raw.split(b'\0'):
     if mode not in ('100644','100755') or kind != 'blob': continue
     if pathlib.PurePosixPath(path).suffix[1:].lower() not in exts: continue
     root = path.split('/',1)[0]
-    if root in ('.github','genshin-crpg'): continue
+    # Game folders keep their own art; the image routes must never answer for them.
+    if root in ('.github','genshin-crpg','defense'): continue
     if root not in inventory:
         raise SystemExit('Uncovered legacy image path; add a route before deploying: '+path)
     inventory[root].append(path)
@@ -68,7 +73,7 @@ for root, entries in inventory.items():
     sample = '1/tefs/1.png' if root == '1' and '1/tefs/1.png' in entries else entries[0]
     samples.append('/'+urllib.parse.quote(sample, safe='/'))
 pathlib.Path(output).write_text('\n'.join(samples)+'\n')
-print('Image inventory covered:', sum(map(len, inventory.values())), 'paths; 12 HTTP probes.')
+print('Image inventory covered:', sum(map(len, inventory.values())), 'paths;', len(roots), 'HTTP probes.')
 PY
 check_image() {
   local info
@@ -102,4 +107,4 @@ while read -r before endpoint; do
   [[ "$before" == "$after" ]] || { echo "Endpoint changed: $endpoint ($before -> $after)" >&2; exit 1; }
 done <"$WORK/before"
 DONE=1
-echo "Production routes verified: all 12 image namespaces; game endpoint statuses preserved. Backup: $BACKUP"
+echo "Production routes verified: all $(wc -l <"$WORK/samples") image namespaces; game endpoint statuses preserved. Backup: $BACKUP"
