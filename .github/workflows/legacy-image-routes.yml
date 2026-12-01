@@ -46,7 +46,7 @@ jobs:
         run: |
           python3 - <<'PY'
           import concurrent.futures, json, os, pathlib, subprocess, urllib.request, urllib.parse
-          roots=('1','a','genshin','gg','ggg','mt','mtg','mtt','mttg','oc','rfy','rfya')
+          roots=('1','a','genshin','gg','ggg','mt','mtg','mtt','mttg','oc','rfy','rfya','dangan','starrail')
           names=subprocess.check_output(['git','ls-tree','-r','--name-only','-z','HEAD']).decode().split('\0')
           samples=[]
           for root in roots:
@@ -54,9 +54,8 @@ jobs:
               if not matches: raise SystemExit('No image sample in '+root)
               chosen='1/tefs/1.png' if root=='1' and '1/tefs/1.png' in matches else matches[0]
               path=urllib.parse.quote(chosen,safe='/')
-              # The site lives on clannad.pe.kr. clannad.shop keeps serving the same images, or (after the
-              # redirect-old step) sends them to the same path on clannad.pe.kr.
-              for domain in ('clannad.pe.kr','clannad.shop'):
+              # The site lives on clannad.pe.kr only. clannad.shop was given up, so it is not probed.
+              for domain in ('clannad.pe.kr',):
                   samples.append((root,domain,'https://'+domain+'/'+path,('https://clannad.pe.kr/'+path,)))
           def probe(sample):
               root,domain,url,also=sample

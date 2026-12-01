@@ -68,7 +68,7 @@ $DOMAIN {
     # Preserve every historical image namespace, not only /1/.
     @clannadLegacyImages {
         method GET HEAD
-        path /1/* /a/* /genshin/* /gg/* /ggg/* /mt/* /mtg/* /mtt/* /mttg/* /oc/* /rfy/* /rfya/*
+        path /1/* /a/* /genshin/* /gg/* /ggg/* /mt/* /mtg/* /mtt/* /mttg/* /oc/* /rfy/* /rfya/* /dangan/* /starrail/*
         path_regexp legacyImageExtension (?i)[.](png|jpe?g|webp|gif|avif|svg|ico|bmp|apng|tiff?|heic|heif|jxl)$
     }
     handle @clannadLegacyImages {

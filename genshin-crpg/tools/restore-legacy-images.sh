@@ -6,7 +6,9 @@ set -Eeuo pipefail
 DOMAINS=(clannad.pe.kr clannad.shop)
 TARGET=/etc/caddy/conf.d/production.caddy
 CONFIG=/etc/caddy/Caddyfile
-REPO=/opt/genshin-crpg-fixed/repo
+# The image routes proxy GitHub main, so the image list comes from main itself (file names only, no image
+# downloads). The server's own checkout follows a game branch that lacks newer image folders.
+IMAGE_SOURCE=https://github.com/jungsan765-lang/clannad.git
 [[ $EUID -eq 0 ]] || { echo 'Run with sudo bash.' >&2; exit 1; }
 for command in python3 curl caddy systemctl git flock; do
   command -v "$command" >/dev/null || { echo "Missing command: $command" >&2; exit 1; }
@@ -38,10 +40,13 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
-python3 - "$TARGET" "$WORK/candidate.caddy" "$WORK/samples.txt" "$WORK/served.txt" "$REPO" "${DOMAINS[@]}" <<'PY'
+git init -q --bare "$WORK/images.git"
+git -C "$WORK/images.git" fetch -q --depth=1 --filter=blob:none "$IMAGE_SOURCE" main \
+  || { echo 'Could not read the image list from GitHub main. Nothing changed.' >&2; exit 1; }
+python3 - "$TARGET" "$WORK/candidate.caddy" "$WORK/samples.txt" "$WORK/served.txt" "$WORK/images.git" "${DOMAINS[@]}" <<'PY'
 import pathlib, re, subprocess, sys, urllib.parse
-source, candidate, samples, served_out, repo, *domains = sys.argv[1:]
-roots = ('1','a','genshin','gg','ggg','mt','mtg','mtt','mttg','oc','rfy','rfya')
+source, candidate, samples, served_out, images, *domains = sys.argv[1:]
+roots = ('1','a','genshin','gg','ggg','mt','mtg','mtt','mttg','oc','rfy','rfya','dangan','starrail')
 exts = {'png','jpg','jpeg','webp','gif','avif','svg','ico','bmp','apng','tif','tiff','heic','heif','jxl'}
 text = pathlib.Path(source).read_text()
 begin, end = '# BEGIN CLANNAD LEGACY IMAGES', '# END CLANNAD LEGACY IMAGES'
@@ -95,7 +100,7 @@ block = '''    # BEGIN CLANNAD LEGACY IMAGES
     }
     # END CLANNAD LEGACY IMAGES
 '''.replace('ROOT_PATHS', ' '.join('/'+r+'/*' for r in roots))
-raw = subprocess.check_output(['git','-C',repo,'ls-tree','-r','-z','HEAD','--',*roots])
+raw = subprocess.check_output(['git','-C',images,'ls-tree','-r','-z','FETCH_HEAD','--',*roots])
 by_root = {r: [] for r in roots}
 for entry in raw.split(b'\0'):
     if not entry: continue
@@ -119,7 +124,7 @@ for i, _, _ in sorted(served, reverse=True):
     lines.insert(i + 1, block)
 pathlib.Path(candidate).write_text(''.join(lines))
 open(served_out, 'w', newline='\n').write(''.join(scheme+' '+domain+'\n' for _, scheme, domain in served))
-print('Total: '+str(sum(map(len, by_root.values())))+' image paths in 12 legacy folders.')
+print('Total: '+str(sum(map(len, by_root.values())))+' image paths in '+str(len(roots))+' image folders.')
 print('Sites: '+', '.join(scheme+'://'+domain for _, scheme, domain in served))
 PY
 # Check the original source and existing game endpoints before any configuration change.
@@ -163,7 +168,7 @@ while read -r scheme domain before endpoint; do
   [[ "$before" == "$after" ]] || { echo "Endpoint changed: $domain$endpoint ($before -> $after)" >&2; exit 1; }
 done <"$WORK/game-before.txt"
 FINISHED=1
-echo "RESTORED: all 12 legacy image namespaces on $(awk '{printf "%s%s", (NR>1?", ":""), $2}' "$WORK/served.txt"); one image per folder verified through local HTTPS."
+echo "RESTORED: all $(wc -l <"$WORK/samples.txt") image namespaces on $(awk '{printf "%s%s", (NR>1?", ":""), $2}' "$WORK/served.txt"); one image per folder verified through local HTTPS."
 echo 'No game build, account, save, audio, or DNS changes. No game service restarted.'
 echo "Caddy configuration backup: $BACKUP"
 echo 'Check the original URLs in your browser. Future Caddy regeneration must retain this block.'
