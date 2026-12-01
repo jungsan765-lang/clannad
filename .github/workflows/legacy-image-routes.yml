@@ -45,8 +45,17 @@ jobs:
       - name: Read-only HTTPS probes for all legacy image namespaces
         run: |
           python3 - <<'PY'
-          import concurrent.futures, json, os, pathlib, subprocess, urllib.request, urllib.parse
+          import concurrent.futures, json, os, pathlib, socket, subprocess, urllib.request, urllib.parse
           roots=('1','a','genshin','gg','ggg','mt','mtg','mtt','mttg','oc','rfy','rfya','dangan','starrail')
+          domains=[]
+          for domain in ('clannad.pe.kr','clannad.shop'):
+              try:
+                  socket.getaddrinfo(domain,443)
+                  domains.append(domain)
+              except socket.gaierror:
+                  # clannad.shop no longer resolves at its registry. Probe it again whenever it comes back.
+                  if domain=='clannad.pe.kr': raise SystemExit('clannad.pe.kr does not resolve.')
+                  print(domain+' does not resolve; skipped.')
           names=subprocess.check_output(['git','ls-tree','-r','--name-only','-z','HEAD']).decode().split('\0')
           samples=[]
           for root in roots:
@@ -56,7 +65,7 @@ jobs:
               path=urllib.parse.quote(chosen,safe='/')
               # The site lives on clannad.pe.kr. clannad.shop keeps serving the same images, or (after the
               # redirect-old step) sends them to the same path on clannad.pe.kr.
-              for domain in ('clannad.pe.kr','clannad.shop'):
+              for domain in domains:
                   samples.append((root,domain,'https://'+domain+'/'+path,('https://clannad.pe.kr/'+path,)))
           def probe(sample):
               root,domain,url,also=sample
