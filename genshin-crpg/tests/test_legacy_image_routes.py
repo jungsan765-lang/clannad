@@ -16,7 +16,8 @@ import urllib.request
 
 ROOT = Path(__file__).resolve().parents[1]
 TOOLS = ROOT / 'tools'
-ROOTS = ('1','a','genshin','gg','ggg','mt','mtg','mtt','mttg','oc','rfy','rfya')
+ROOTS = ('1','a','genshin','gg','ggg','mt','mtg','mtt','mttg','oc','rfy','rfya','dangan','starrail')
+IMAGE_SOURCE = 'https://github.com/jungsan765-lang/clannad.git'
 
 
 def candidate():
@@ -38,6 +39,8 @@ class RoutingGuardTests(unittest.TestCase):
             path.parent.mkdir(parents=True)
             path.write_bytes(b'fixture')
         self.commit()
+        # The tools read the image list from the branch the routes serve.
+        subprocess.run(['git','-C',str(self.repo),'branch','-M','main'], check=True)
         self.etc = self.root / 'etc'
         (self.etc / 'conf.d').mkdir(parents=True)
         (self.etc / 'Caddyfile').write_text('import '+str(self.etc / 'conf.d')+'/*.caddy\n')
@@ -128,6 +131,22 @@ elif name=='curl':
         self.assertIn('Uncovered legacy image path', result.stderr)
         self.assertEqual(self.target.read_text(), self.old)
 
+    def test_game_folder_art_is_not_an_image_namespace(self):
+        (self.repo/'defense/_mmd').mkdir(parents=True)
+        (self.repo/'defense/_mmd/skin.bmp').write_bytes(b'fixture')
+        self.commit()
+        result = self.run_guard()
+        self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
+        self.assertNotIn('/defense/', self.target.read_text())
+
+    def test_image_list_comes_from_main_not_other_branches(self):
+        subprocess.run(['git','-C',str(self.repo),'checkout','-q','-b','game-branch'], check=True)
+        (self.repo/'other-images').mkdir()
+        (self.repo/'other-images/a.png').write_bytes(b'fixture')
+        self.commit()
+        result = self.run_guard()
+        self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
+
     def test_missing_inventory_blocks_change(self):
         shutil.rmtree(self.repo/'rfya')
         self.commit()
@@ -173,7 +192,7 @@ class RestoreImagesTests(unittest.TestCase):
         source = (TOOLS / 'restore-legacy-images.sh').read_text()
         for old, new in (('/etc/caddy/conf.d/production.caddy', str(self.target)),
                          ('/etc/caddy/Caddyfile', str(self.etc / 'Caddyfile')),
-                         ('/opt/genshin-crpg-fixed/repo', str(self.repo)),
+                         (IMAGE_SOURCE, str(self.repo)),
                          ('/run/lock/clannad-image-recovery.lock', str(self.root / 'image.lock')),
                          ('/var/lib/genshin-crpg', str(self.root / 'no-updater')),
                          ('[[ $EUID -eq 0 ]]', '[[ 0 -eq 0 ]]')):
