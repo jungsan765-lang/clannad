@@ -305,9 +305,9 @@ tall, athletic, (large breasts:1.3), white hair, (straight hair:1.5), very long 
 athletic, (medium breasts:1.3), dark brown hair, (straight hair:1.4), short bob, red bandana on forehead, gold eyes, sparkling eyes, orange rescue jacket with reflective stripes draped over shoulders like a cape, white t-shirt
 ```
 
-## 마스코트 벨 (미확정)
+## 마스코트 벨
 
-호텔 벨보이 토끼 인형. **Tsubaki.3** (버전 ID `2024383379556065549`, `inferenceProfile` 넣으면 오류, 6,200)로 1번 시험 중. 애매하면 Tsubaki.2와 비교하거나 Higgsfield 사용 검토. 7번(처형 시작 / 부서짐 중 택1)은 미정.
+호텔 벨보이 토끼 인형, 폴더 `dangan/bell`. 이 캐릭터만 **Tsubaki.3** (버전 ID `2024383379556065549`, `inferenceProfile` 넣으면 오류, 6,200). 이미지는 1 기본, 2 웃음, 4 분노, 7 처형(큰 빨간 버튼을 누르는 컷) 네 장만 씀. 두 눈 모두 단추.
 
 ```
 ((no humans:1.6)), (solo:1.5), (original mascot character:1.4), (plush rabbit mascot:1.8), (stuffed toy bunny:1.6), (small:1.3).
@@ -316,7 +316,7 @@ athletic, (medium breasts:1.3), dark brown hair, (straight hair:1.4), short bob,
 
 (full body:1.4), (standing on the front desk counter:1.5), (facing viewer:1.5), (cheerful creepy smile:1.7), (one paw raised in a polite greeting:1.4).
 
-cream colored fur, (one long ear folded over:1.5), (one eye is a sewn-on black button:1.7), other eye is a round black eye, visible stitches, red bellhop hat, red bellhop uniform jacket with gold buttons, black bow tie, ring of gold hotel room keys hanging from neck
+cream colored fur, (one long ear folded over:1.5), (both eyes are sewn-on black buttons:1.7), visible stitches, red bellhop hat, red bellhop uniform jacket with gold buttons, black bow tie, ring of gold hotel room keys hanging from neck
 ```
 
 ## 호텔 객실 배경 줄
